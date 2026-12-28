@@ -2,7 +2,9 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import './styles.css';
+import GiftFeatureRoot from './gift/GiftFeatureRoot';
 import './installPrompt';
+import GiftAdminRoot from './giftAdmin/GiftAdminRoot'; // [gift-admin] Claude 3
 
 // [FIX] Trước đây không có Error Boundary nào bao ngoài <App />: BẤT KỲ lỗi
 // render nào chưa lường trước (vd. thao tác lưu/sửa/xoá sản phẩm dẫn tới 1
@@ -49,6 +51,7 @@ class AppErrorBoundary extends React.Component<
 }
 
 const AccountSettings = lazy(() => import('./AccountSettings'));
+const AdminUserManagerEnhancer = lazy(() => import('./AdminUserManagerEnhancer'));
 
 function DeferredAccountSettings() {
   const [ready, setReady] = useState(false);
@@ -88,6 +91,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <AppErrorBoundary>
       <App />
       <DeferredAccountSettings />
+      <GiftFeatureRoot />
+      <GiftAdminRoot />
+      <Suspense fallback={null}><AdminUserManagerEnhancer /></Suspense>
     </AppErrorBoundary>
   </React.StrictMode>
 );
