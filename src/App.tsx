@@ -1343,6 +1343,14 @@ async function writeKimshopProductDetailCache(productId:string,product:any){
 }
 
 
+async function clearKimshopProductCaches(productId?:string){
+  // Sau khi thêm/sửa/xoá sản phẩm, cache trang chủ (2 giờ) và cache chi tiết
+  // (5 phút) trong IndexedDB vẫn giữ giá/dữ liệu cũ khiến tải lại trang vẫn
+  // thấy giá cũ một lúc lâu. Xoá các cache này ngay khi ghi thành công.
+  try{ const db=await openKimshopHomeDb(); await new Promise<void>((resolve)=>{ const tx=db.transaction(KIMSHOP_HOME_STORE,'readwrite'); tx.objectStore(KIMSHOP_HOME_STORE).clear(); tx.oncomplete=()=>resolve(); tx.onerror=()=>resolve(); }); db.close(); }catch{}
+  try{ const db=await openKimshopDetailDb(); await new Promise<void>((resolve)=>{ const tx=db.transaction(KIMSHOP_DETAIL_STORE,'readwrite'); if(productId) tx.objectStore(KIMSHOP_DETAIL_STORE).delete(String(productId)); else tx.objectStore(KIMSHOP_DETAIL_STORE).clear(); tx.oncomplete=()=>resolve(); tx.onerror=()=>resolve(); }); db.close(); }catch{}
+}
+
 function mergeStorefrontProductsPreserveImages(prev:any[], incoming:any[]){
   const byId=new Map((prev||[]).map((p:any)=>[p.id,p]));
   for(const next of (incoming||[])){
@@ -4259,6 +4267,8 @@ export default function App() {
         const { error: varErr } = await supabase.from('product_variants').insert(variantRows); if (varErr) throw varErr;
       }
       productDataPersisted = true;
+      productDetailCacheRef.current.delete(String(persistedProductId));
+      await clearKimshopProductCaches(persistedProductId as string);
       catalogGenRef.current++;
       sellerCatalogCacheRef.current = null;
       // [FIX] Chỉ nạp lại catalog (không đụng orders/vouchers/seller_applications) —
@@ -4292,6 +4302,8 @@ export default function App() {
       const { error } = await supabase.from('products').update({ status: 'deleted' }).eq('id', id);
       if (error) { const { data: verifyRow } = await supabase.from('products').select('status').eq('id', id).maybeSingle(); if (verifyRow?.status !== 'deleted') throw error; }
       deletedConfirmed = true;
+      productDetailCacheRef.current.delete(String(id));
+      await clearKimshopProductCaches(id);
       setProducts((prev: any[]) => prev.filter((p: any) => p.id !== id)); showToast('Đã xóa sản phẩm'); catalogGenRef.current++;
       sellerCatalogCacheRef.current = null;
       // [FIX] Chỉ nạp lại catalog sau khi xoá — không phụ thuộc orders/vouchers/
